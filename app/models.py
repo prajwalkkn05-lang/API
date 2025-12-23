@@ -7,22 +7,22 @@ import hashlib
 from app.database import Base
 
 
-class College(Base):
-    __tablename__ = "colleges"
+# class College(Base):
+#     __tablename__ = "colleges"
 
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(255), nullable=False, index=True)
-    code = Column(String(50), unique=True, nullable=False, index=True)
-    city = Column(String(100), nullable=True)
-    contact_email = Column(String(120), nullable=True)
-    contact_phone = Column(String(20), nullable=True)
-    website = Column(String(255), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    is_active = Column(Boolean, default=True)
+#     id = Column(Integer, primary_key=True, index=True)
+#     name = Column(String(255), nullable=False, index=True)
+#     code = Column(String(50), unique=True, nullable=False, index=True)
+#     city = Column(String(100), nullable=True)
+#     contact_email = Column(String(120), nullable=True)
+#     contact_phone = Column(String(20), nullable=True)
+#     website = Column(String(255), nullable=True)
+#     created_at = Column(DateTime, default=datetime.utcnow)
+#     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+#     is_active = Column(Boolean, default=True)
 
-    # Relationships
-    students = relationship("Student", back_populates="college", cascade="all, delete-orphan")
+#     # Relationships
+#     students = relationship("Student", back_populates="college", cascade="all, delete-orphan")
 
 
 class User(Base):
@@ -73,7 +73,7 @@ class Student(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, unique=True, index=True)
-    college_id = Column(Integer, ForeignKey("colleges.id"), nullable=False, index=True)
+    #college_id = Column(Integer, ForeignKey("colleges.id"), nullable=False, index=True)
     roll_number = Column(String(50), nullable=True)
     branch = Column(String(100), nullable=True)
     year_of_study = Column(Integer, nullable=True)
@@ -83,7 +83,7 @@ class Student(Base):
 
     # Relationships
     user = relationship("User", back_populates="student_profile")
-    college = relationship("College", back_populates="students")
+    #college = relationship("College", back_populates="students")
 
 
 class Event(Base):

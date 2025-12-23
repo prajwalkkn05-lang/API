@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
-
+from io import BytesIO
+from openpyxl import Workbook
+from fastapi.responses import StreamingResponse
 from app.database import get_db
 from app.models import User, Event, Registration
 from app.schemas import RegistrationResponse, RegistrationWithUser, MessageResponse
@@ -127,13 +129,92 @@ def get_event_registrations(
 @router.get("/my-registrations", response_model=List[RegistrationResponse])
 def get_my_registrations(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    Get all registrations for the current user
-    """
-    registrations = db.query(Registration).filter(
-        Registration.user_id == current_user.id
-    ).all()
+    return (
+        db.query(Registration)
+        .options(joinedload(Registration.event))  # ← THE FIX
+        .filter(Registration.user_id == current_user.id)
+        .all()
+    )
+
+@router.get("/events/{event_id}/export")
+def export_event_registrations(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # OPTIONAL: restrict to admin only
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    registrations = (
+    db.query(Registration)
+    .options(
+        joinedload(Registration.user)
+        .joinedload(User.student_profile)
+    )
+    .filter(Registration.event_id == event_id)
+    .all()
+)
+
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Registrations"
     
-    return registrations
+
+
+    # Header row
+    ws.append([
+    "S.No",
+    "USN",
+    "Full Name",
+    "Email",
+    "Year",
+    "Branch",
+    "Registered On"
+])
+    ws.freeze_panes = "A2"
+
+# Make header bold
+    from openpyxl.styles import Font
+    for cell in ws[1]:
+      cell.font = Font(bold=True)
+    
+# Column widths
+    ws.column_dimensions["A"].width = 8
+    ws.column_dimensions["B"].width = 18
+    ws.column_dimensions["C"].width = 25
+    ws.column_dimensions["D"].width = 30
+    ws.column_dimensions["E"].width = 10
+    ws.column_dimensions["F"].width = 20
+    ws.column_dimensions["G"].width = 22
+
+# Data rows
+    for index, reg in enumerate(registrations, start=1):
+      user = reg.user
+      student = user.student_profile
+
+      ws.append([
+        index,  # S.No
+        student.roll_number if student else "",
+        f"{user.first_name} {user.last_name}",
+        user.email,
+        student.year_of_study if student else "",
+        student.branch if student else "",
+        reg.registered_at.strftime("%Y-%m-%d %H:%M"),
+      ])
+
+
+    file_stream = BytesIO()
+    wb.save(file_stream)
+    file_stream.seek(0)
+
+    return StreamingResponse(
+        file_stream,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename=event_{event_id}_registrations.xlsx"
+        },
+    )

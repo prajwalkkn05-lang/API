@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User, Student, College
+from app.models import User, Student #College
 from app.schemas import StudentSignup, UserResponse, Token, UserInToken, MessageResponse
 from app.dependencies import create_access_token
 
@@ -24,12 +24,12 @@ def signup(student_data: StudentSignup, db: Session = Depends(get_db)):
         )
     
     # Check if college exists
-    college = db.query(College).filter(College.id == student_data.college_id).first()
-    if not college:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"College with ID {student_data.college_id} not found"
-        )
+    # college = db.query(College).filter(College.id == student_data.college_id).first()
+    # if not college:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_404_NOT_FOUND,
+    #         detail=f"College with ID {student_data.college_id} not found"
+    #     )
     
     # Create new user
     new_user = User(
@@ -48,7 +48,7 @@ def signup(student_data: StudentSignup, db: Session = Depends(get_db)):
     # Create student profile
     new_student = Student(
         user_id=new_user.id,
-        college_id=student_data.college_id,
+        # college_id=student_data.college_id,
         roll_number=student_data.roll_number,
         branch=student_data.branch,
         year_of_study=student_data.year_of_study,

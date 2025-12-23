@@ -64,7 +64,7 @@ class StudentSignup(BaseModel):
     first_name: Optional[str] = Field(None, max_length=120)
     last_name: Optional[str] = Field(None, max_length=120)
     password: str = Field(..., min_length=6)
-    college_id: int
+    #college_id: int
     roll_number: Optional[str] = Field(None, max_length=50)
     branch: Optional[str] = Field(None, max_length=100)
     year_of_study: Optional[int] = Field(None, ge=1, le=4)
@@ -74,26 +74,26 @@ class StudentSignup(BaseModel):
 # COLLEGE SCHEMAS
 # ============================================
 
-class CollegeBase(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255)
-    code: str = Field(..., min_length=1, max_length=50)
-    city: Optional[str] = Field(None, max_length=100)
-    contact_email: Optional[EmailStr] = None
-    contact_phone: Optional[str] = Field(None, max_length=20)
-    website: Optional[str] = Field(None, max_length=255)
-    is_active: bool = True
+# class CollegeBase(BaseModel):
+#     name: str = Field(..., min_length=1, max_length=255)
+#     code: str = Field(..., min_length=1, max_length=50)
+#     city: Optional[str] = Field(None, max_length=100)
+#     contact_email: Optional[EmailStr] = None
+#     contact_phone: Optional[str] = Field(None, max_length=20)
+#     website: Optional[str] = Field(None, max_length=255)
+#     is_active: bool = True
 
 
-class CollegeCreate(CollegeBase):
-    pass
+# class CollegeCreate(CollegeBase):
+#     pass
 
 
-class CollegeResponse(CollegeBase):
-    id: int
-    created_at: datetime
-    updated_at: datetime
+# class CollegeResponse(CollegeBase):
+#     id: int
+#     created_at: datetime
+#     updated_at: datetime
     
-    model_config = ConfigDict(from_attributes=True)
+#     model_config = ConfigDict(from_attributes=True)
 
 
 # ============================================

@@ -29,7 +29,7 @@ app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(users.router, prefix=settings.API_V1_PREFIX)
 app.include_router(events.router, prefix=settings.API_V1_PREFIX)
 app.include_router(registrations.router, prefix=settings.API_V1_PREFIX)
-app.include_router(colleges.router, prefix=settings.API_V1_PREFIX)
+# app.include_router(colleges.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/")
