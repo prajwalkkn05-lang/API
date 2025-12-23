@@ -127,6 +127,7 @@ def get_event_registrations(
 
 
 @router.get("/my-registrations", response_model=List[RegistrationResponse])
+@router.get("/my-registrations")
 def get_my_registrations(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
