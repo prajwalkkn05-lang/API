@@ -35,3 +35,5 @@ htmlcov/
 dist/
 build/
 *.egg-info/
+
+app/core/firebase-service-account.json
