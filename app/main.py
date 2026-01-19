@@ -2,7 +2,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import auth, events, registrations, colleges, users
+from app.routers import auth, events, registrations, colleges, users, notifications
+
+from fastapi import FastAPI
+from app.core.scheduler import start_scheduler
+from fastapi.middleware.cors import CORSMiddleware
+from app.routers import analytics
+
+
+
+
+start_scheduler()  # ✅ app startup
 
 # Create FastAPI app
 app = FastAPI(
@@ -14,21 +24,32 @@ app = FastAPI(
     openapi_url="/openapi.json"
 )
 
-# Configure CORS
+origins = [
+    "http://localhost",
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+    "http://10.0.2.2",
+    "http://10.0.2.2:3000",
+    "http://10.0.2.2:8000",
+]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,      # NOT ["*"] with credentials
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # Include routers
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
 app.include_router(users.router, prefix=settings.API_V1_PREFIX)
 app.include_router(events.router, prefix=settings.API_V1_PREFIX)
 app.include_router(registrations.router, prefix=settings.API_V1_PREFIX)
+app.include_router(notifications.router, prefix="/api") 
+app.include_router(analytics.router)
 # app.include_router(colleges.router, prefix=settings.API_V1_PREFIX)
 
 

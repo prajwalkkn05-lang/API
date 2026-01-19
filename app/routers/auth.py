@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-
+from sqlalchemy import or_
 from app.database import get_db
 from app.models import User, Student #College
 from app.schemas import StudentSignup, UserResponse, Token, UserInToken, MessageResponse
@@ -70,6 +70,9 @@ def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
+    print("🔥 LOGIN ENDPOINT HIT 🔥")
+    print("Received username:", form_data.username)
+
     """
     Login with username and password to get access token.
     
@@ -78,7 +81,15 @@ def login(
     - Password field = your password
     """
     # Find user by username (OAuth2PasswordRequestForm uses 'username' field)
-    user = db.query(User).filter(User.username == form_data.username).first()
+    
+
+    user = db.query(User).filter(
+    or_(
+        User.username == form_data.username,
+        User.email == form_data.username
+    )
+    ).first()
+
     
     if not user or not user.verify_password(form_data.password):
         raise HTTPException(
@@ -99,7 +110,8 @@ def login(
     access_token = create_access_token(
         data={
             "sub": str(user.id),
-            "is_admin": user.is_admin
+            "is_admin": user.is_admin,
+            "is_super_admin": user.is_super_admin
         }
     )
     

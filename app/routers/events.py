@@ -1,13 +1,38 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List,Optional
 
 from app.database import get_db
 from app.models import User, Event
 from app.schemas import EventCreate, EventResponse, MessageResponse, EventUpdate
 from app.dependencies import get_current_user, get_current_admin_user
-
+from app.utils.permissions import can_manage_event
+from fastapi.responses import StreamingResponse
+import io
+import pandas as pd
 router = APIRouter(prefix="/events", tags=["Events"])
+
+def normalize_club(club: str | None):
+    if not club:
+        return None
+    return club.strip().title()
+def normalize_url(u):
+    return u.strip() if u else None
+def normalize_text(s: str | None):
+    return s.strip().title() if s else None
+
+def can_manage_event(user: User, event: Event) -> bool:
+    print(
+        "CHECK:",
+        "user:", user.id,
+        "admin:", user.is_admin,
+        "super:", user.is_super_admin,
+        "event.created_by:", event.created_by,
+    )
+    return (
+        user.is_super_admin or
+        (user.is_admin and event.created_by == user.id)
+    )
 
 
 @router.post("", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
@@ -30,11 +55,14 @@ def create_event(
     new_event = Event(
         title=event_data.title,
         description=event_data.description,
-        venue=event_data.venue,
+        category=event_data.category,   # ✅ REQUIRED
+        club=normalize_club(event_data.club),        venue=event_data.venue,
         start_time=event_data.start_time,
         end_time=event_data.end_time,
         capacity=event_data.capacity,
-        created_by=current_user.id
+        created_by=current_user.id,
+        image_url=event_data.image_url,
+        
     )
     
     db.add(new_event)
@@ -47,17 +75,30 @@ def create_event(
     )
 
 
-@router.get("", response_model=List[EventResponse])
+@router.get("", response_model=list[EventResponse])
 def list_events(
+    category: Optional[str] = Query(None),
+    club: Optional[str] = Query(None),
     skip: int = 0,
-    limit: int = 100,
+    limit: int = 20,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
 ):
-    """
-    List all events
-    """
-    events = db.query(Event).order_by(Event.start_time).offset(skip).limit(limit).all()
+    query = db.query(Event)
+
+    if category:
+        query = query.filter(Event.category == category)
+
+    if club:
+        query = query.filter(Event.club == club)
+
+    events = (
+        query
+        .order_by(Event.start_time)
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
     return events
 
 
@@ -85,7 +126,8 @@ def get_event(
 def delete_event(
     event_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user)
+    current_user: User = Depends(get_current_user)
+
 ):
     """
     Delete an event (admin only)
@@ -97,7 +139,12 @@ def delete_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
-    
+    if not can_manage_event(current_user, event):
+      raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You are not allowed to delete this event"
+      )
+
     db.delete(event)
     db.commit()
     
@@ -112,7 +159,7 @@ def update_event(
     event_id: int,
     event_data: EventUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Update an existing event (admin only)
@@ -123,7 +170,11 @@ def update_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
-
+    if not can_manage_event(current_user, event):
+     raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="You are not allowed to edit this event"
+    )
     # Determine effective start/end times for validation
     new_start = event_data.start_time if event_data.start_time is not None else event.start_time
     new_end = event_data.end_time if event_data.end_time is not None else event.end_time

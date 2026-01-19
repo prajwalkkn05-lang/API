@@ -29,12 +29,14 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    fcm_token = Column(String, nullable=True)
     username = Column(String(120), unique=True, nullable=False, index=True)
     email = Column(String(120), nullable=True, index=True)
     first_name = Column(String(120), nullable=True)
     last_name = Column(String(120), nullable=True)
     password_hash = Column(String(256), nullable=False)
     is_admin = Column(Boolean, default=False)
+    is_super_admin = Column(Boolean, default=False) 
     is_active = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -92,13 +94,15 @@ class Event(Base):
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String(255), nullable=False, index=True)
     description = Column(Text, nullable=True)
+    category = Column(String, nullable=False)  # NEW
+    club = Column(String, nullable=True)
     venue = Column(String(255), nullable=True)
     start_time = Column(DateTime, nullable=False, index=True)
     end_time = Column(DateTime, nullable=True)
     capacity = Column(Integer, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-
+    image_url = Column(String, nullable=True)
     # Relationships
     creator = relationship("User", back_populates="created_events")
     registrations = relationship("Registration", back_populates="event", cascade="all, delete-orphan")
@@ -125,3 +129,18 @@ class Registration(Base):
     # Relationships
     user = relationship("User", back_populates="registrations")
     event = relationship("Event", back_populates="registrations")
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    title = Column(String, nullable=False)
+    body = Column(String, nullable=False)
+    notify_at = Column(DateTime, nullable=False)  # ✅ THIS IS MISSING
+    delivered = Column(Boolean, default=False)  # ✅ THIS FIXES THE ERROR
+
+    is_read = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User")

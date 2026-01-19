@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models import User
 from app.schemas import UserCreate, UserResponse, MessageResponse
 from app.dependencies import get_current_user
+from app.models import User, Student
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -57,22 +58,33 @@ def create_user(
 
 @router.get("", response_model=List[UserResponse])
 def list_users(
-    skip: int = 0,
-    limit: int = 100,
-    active_only: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_admin)
 ):
-    """
-    Get list of users (Admin only)
-    """
-    query = db.query(User)
-    
-    if active_only:
-        query = query.filter(User.is_active == True)
-    
-    users = query.offset(skip).limit(limit).all()
-    return users
+    users = (
+        db.query(User, Student)
+        .outerjoin(Student, Student.user_id == User.id)
+        .all()
+    )
+
+    result = []
+    for user, student in users:
+        result.append({
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "is_admin": user.is_admin,
+            "is_active": user.is_active,
+            "created_at": user.created_at,
+            "roll_number": student.roll_number if student else None,
+            "branch": student.branch if student else None,
+            "year_of_study": student.year_of_study if student else None,
+        })
+
+    return result
+
 
 
 @router.get("/{user_id}", response_model=UserResponse)
@@ -181,3 +193,40 @@ def delete_user(
         message="User deleted successfully",
         detail=f"User '{user.username}' has been removed"
     )
+@router.get("/users/pending")
+def get_pending_users(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    return db.query(User).filter(User.is_active == False).all()
+
+@router.put("/users/{user_id}/activate")
+def activate_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    user.is_active = True
+    db.commit()
+
+    return {"message": "User activated successfully"}
+
+@router.post("/users/fcm-token")
+def save_fcm_token(
+    token: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    current_user.fcm_token = token
+    db.commit()
+    return {"message": "FCM token saved"}
